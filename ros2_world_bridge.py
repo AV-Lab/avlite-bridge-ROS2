@@ -30,11 +30,18 @@ from typing import Optional
 
 import numpy as np
 
-from avlite.c10_perception.c11_perception_model import AgentState, EgoState, PerceptionModel
-from avlite.c30_control.c31_control_model import ControlCommand
-from avlite.c40_execution.c41_world_bridge import WorldBridge
-from avlite.c60_common.c61_capabilities import WorldCapability
-from avlite.c60_common.c62_sensor_data import LidarCloud, RgbImage, SensorFrame
+from avlite import (
+    AgentState,
+    ControlCommand,
+    EgoState,
+    LidarCloud,
+    PerceptionModel,
+    RgbImage,
+    SensorFrame,
+    StackCapability,
+    WorldBridge,
+    WorldCapability,
+)
 
 from .settings import PluginSettings
 
@@ -158,8 +165,9 @@ class ROS2WorldBridge(WorldBridge, Node if ROS_AVAILABLE else object):
     ---------
     - control_out_topic   → VehicleControlCommand (or JSON String)
 
-    ``capabilities`` is dynamic: CAMERA_RGB and LIDAR_3D are included only when
+    ``world_capabilities`` is dynamic: CAMERA_RGB and LIDAR_3D are included only when
     the respective topic is configured and sensor_msgs is installed.
+    ``stack_capabilities`` always advertises ground-truth detection, tracking, and localization.
 
     Set ``owns_ros_topics = True`` so that ROSExecuter skips its internal
     WorldNode / PerceptionNode / ControllerNode when this bridge is active,
@@ -169,17 +177,21 @@ class ROS2WorldBridge(WorldBridge, Node if ROS_AVAILABLE else object):
     owns_ros_topics: bool = True  # coordination flag read by ROSExecuter
 
     @property
-    def capabilities(self) -> set[WorldCapability]:
-        caps = {
-            WorldCapability.GT_LOCALIZATION,
-            WorldCapability.GT_DETECTION,
-            WorldCapability.GT_TRACKING,
-        }
+    def world_capabilities(self) -> set[WorldCapability]:
+        caps: set[WorldCapability] = set()
         if self._rgb_enabled:
             caps.add(WorldCapability.CAMERA_RGB)
         if self._lidar_enabled:
             caps.add(WorldCapability.LIDAR_3D)
         return caps
+
+    @property
+    def stack_capabilities(self) -> set[StackCapability]:
+        return {
+            StackCapability.DETECTION,
+            StackCapability.TRACKING,
+            StackCapability.LOCALIZATION,
+        }
 
     def __init__(self, ego_state: Optional[EgoState] = None, pm: Optional[PerceptionModel] = None, reference_point: tuple[float, float] | None = None):
         if not ROS_AVAILABLE:
